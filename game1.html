@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+
+<title>Space Shooter - Minghui Wang</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+
+body{
+margin:0;
+display:flex;
+justify-content:center;
+align-items:center;
+height:100vh;
+background:#0a0a1a;
+font-family:'Orbitron';
+color:white;
+}
+
+canvas{
+background:black;
+border-radius:10px;
+box-shadow:0 0 20px cyan;
+}
+
+h1{
+text-align:center;
+color:cyan;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div>
+
+<h1>Space Shooter - Minghui Wang</h1>
+
+<canvas id="gameCanvas"></canvas>
+
+</div>
+
+<script>
+
+const canvas = document.getElementById("gameCanvas");
+
+const ctx = canvas.getContext("2d");
+
+canvas.width=800;
+canvas.height=600;
+
+let score=0;
+
+let gameOver=false;
+
+let gameStarted=false;
+
+const keys={};
+
+const assets={
+player:new Image(),
+bullet:new Image(),
+enemy:new Image(),
+boss:new Image(),
+rapid:new Image()
+};
+
+assets.player.src="https://placehold.co/60x60/00ffff/000000?text=P";
+assets.bullet.src="https://placehold.co/10x20/ffff00/000000";
+assets.enemy.src="https://placehold.co/60x60/ff0000/ffffff?text=E";
+assets.boss.src="https://placehold.co/150x150/orange/white?text=BOSS";
+assets.rapid.src="https://placehold.co/40x40/ffff00/000000?text=R";
+
+class Player{
+
+constructor(){
+
+this.width=60;
+this.height=60;
+
+this.x=canvas.width/2-30;
+
+this.y=canvas.height-80;
+
+this.speed=7;
+
+this.bullets=[];
+
+this.shootCooldown=15;
+
+}
+
+update(){
+
+if(keys["ArrowLeft"] && this.x>0) this.x-=this.speed;
+
+if(keys["ArrowRight"] && this.x<canvas.width-this.width) this.x+=this.speed;
+
+if(keys[" "] && this.shootCooldown<=0){
+
+this.shoot();
+
+this.shootCooldown=15;
+
+}
+
+if(this.shootCooldown>0) this.shootCooldown--;
+
+this.bullets.forEach((b,i)=>{
+
+b.update();
+
+if(b.y<0) this.bullets.splice(i,1);
+
+});
+
+}
+
+draw(){
+
+ctx.drawImage(assets.player,this.x,this.y,this.width,this.height);
+
+this.bullets.forEach(b=>b.draw());
+
+}
+
+shoot(){
+
+this.bullets.push(new Bullet(this.x+25,this.y));
+
+}
+
+}
+
+class Bullet{
+
+constructor(x,y){
+
+this.x=x;
+
+this.y=y;
+
+this.width=10;
+
+this.height=20;
+
+this.speed=10;
+
+}
+
+update(){
+
+this.y-=this.speed;
+
+}
+
+draw(){
+
+ctx.drawImage(assets.bullet,this.x,this.y,this.width,this.height);
+
+}
+
+}
+
+class Enemy{
+
+constructor(){
+
+this.width=60;
+
+this.height=60;
+
+this.x=Math.random()*740;
+
+this.y=-60;
+
+this.speed=3;
+
+}
+
+update(){
+
+this.y+=this.speed;
+
+}
+
+draw(){
+
+ctx.drawImage(assets.enemy,this.x,this.y,this.width,this.height);
+
+}
+
+}
+
+class Boss{
+
+constructor(){
+
+this.width=150;
+
+this.height=150;
+
+this.x=325;
+
+this.y=80;
+
+this.health=40;
+
+}
+
+update(){
+
+this.x += Math.sin(Date.now()*0.002)*2;
+
+}
+
+draw(){
+
+ctx.drawImage(assets.boss,this.x,this.y,this.width,this.height);
+
+}
+
+}
+
+class RapidFire{
+
+constructor(){
+
+this.width=40;
+
+this.height=40;
+
+this.x=Math.random()*760;
+
+this.y=-40;
+
+this.speed=2;
+
+}
+
+update(){
+
+this.y+=this.speed;
+
+}
+
+draw(){
+
+ctx.drawImage(assets.rapid,this.x,this.y,this.width,this.height);
+
+}
+
+}
+
+let player=new Player();
+
+let enemies=[];
+
+let powerups=[];
+
+let boss=null;
+
+function spawnEnemy(){
+
+if(Math.random()<0.02) enemies.push(new Enemy());
+
+if(Math.random()<0.004) powerups.push(new RapidFire());
+
+}
+
+function saveScore(score){
+
+let scores=JSON.parse(localStorage.getItem("scores"))||[];
+
+scores.push(score);
+
+scores.sort((a,b)=>b-a);
+
+scores=scores.slice(0,5);
+
+localStorage.setItem("scores",JSON.stringify(scores));
+
+}
+
+function drawLeaderboard(){
+
+let scores=JSON.parse(localStorage.getItem("scores"))||[];
+
+ctx.fillStyle="white";
+
+ctx.font="20px Orbitron";
+
+ctx.fillText("TOP 5 SCORES",300,260);
+
+scores.forEach((s,i)=>{
+
+ctx.fillText((i+1)+". "+s,320,290+i*25);
+
+});
+
+}
+
+function checkCollisions(){
+
+player.bullets.forEach((b,bi)=>{
+
+enemies.forEach((e,ei)=>{
+
+if(
+
+b.x<e.x+e.width &&
+b.x+b.width>e.x &&
+b.y<e.y+e.height &&
+b.y+b.height>e.y
+
+){
+
+enemies.splice(ei,1);
+
+player.bullets.splice(bi,1);
+
+score+=10;
+
+}
+
+});
+
+});
+
+powerups.forEach((p,i)=>{
+
+if(
+
+player.x<p.x+p.width &&
+player.x+player.width>p.x &&
+player.y<p.y+p.height &&
+player.y+player.height>p.y
+
+){
+
+player.shootCooldown=5;
+
+powerups.splice(i,1);
+
+}
+
+});
+
+enemies.forEach(e=>{
+
+if(
+
+player.x < e.x + e.width &&
+player.x + player.width > e.x &&
+player.y < e.y + e.height &&
+player.y + player.height > e.y
+
+){
+
+gameOver=true;
+
+}
+
+});
+
+if(boss){
+
+player.bullets.forEach((b,i)=>{
+
+if(
+
+b.x<boss.x+boss.width &&
+b.x+b.width>boss.x &&
+b.y<boss.y+boss.height &&
+b.y+b.height>boss.y
+
+){
+
+boss.health--;
+
+player.bullets.splice(i,1);
+
+if(boss.health<=0){
+
+score+=1000;
+
+boss=null;
+
+}
+
+}
+
+});
+
+}
+
+}
+
+function resetGame(){
+
+score=0;
+
+gameOver=false;
+
+player=new Player();
+
+enemies=[];
+
+powerups=[];
+
+boss=null;
+
+}
+
+function gameLoop(){
+
+if(!gameStarted) return;
+
+if(gameOver){
+
+ctx.fillStyle="red";
+
+ctx.font="60px Orbitron";
+
+ctx.fillText("GAME OVER",200,200);
+
+ctx.fillStyle="white";
+
+ctx.fillText("Score: "+score,260,250);
+
+drawLeaderboard();
+
+saveScore(score);
+
+return;
+
+}
+
+ctx.clearRect(0,0,canvas.width,canvas.height);
+
+player.update();
+
+player.draw();
+
+spawnEnemy();
+
+enemies.forEach((e,i)=>{
+
+e.update();
+
+e.draw();
+
+if(e.y>canvas.height) enemies.splice(i,1);
+
+});
+
+powerups.forEach(p=>{
+
+p.update();
+
+p.draw();
+
+});
+
+if(score>=1000 && !boss){
+
+enemies=[];
+
+boss=new Boss();
+
+}
+
+if(boss){
+
+boss.update();
+
+boss.draw();
+
+}
+
+checkCollisions();
+
+ctx.fillStyle="white";
+
+ctx.font="20px Orbitron";
+
+ctx.fillText("Score: "+score,20,30);
+
+requestAnimationFrame(gameLoop);
+
+}
+
+window.addEventListener("keydown",e=>keys[e.key]=true);
+
+window.addEventListener("keyup",e=>keys[e.key]=false);
+
+canvas.addEventListener("click",()=>{
+
+if(!gameStarted){
+
+gameStarted=true;
+
+gameLoop();
+
+}
+
+else if(gameOver){
+
+resetGame();
+
+gameLoop();
+
+}
+
+});
+
+ctx.fillStyle="white";
+
+ctx.font="40px Orbitron";
+
+ctx.fillText("CLICK TO START",250,300);
+
+</script>
+
+</body>
+
+</html>
+

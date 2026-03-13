@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Breakout - Minghui Wang</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+
+<style>
+
+body{
+margin:0;
+display:flex;
+justify-content:center;
+align-items:center;
+height:100vh;
+background:#111;
+font-family:'Press Start 2P';
+color:white;
+}
+
+canvas{
+background:black;
+border:4px solid white;
+}
+
+h1{
+text-align:center;
+color:yellow;
+}
+
+</style>
+</head>
+
+<body>
+
+<div>
+
+<h1>Breakout - Minghui Wang</h1>
+
+<canvas id="gameCanvas"></canvas>
+
+</div>
+
+<script>
+
+const canvas=document.getElementById("gameCanvas")
+const ctx=canvas.getContext("2d")
+
+canvas.width=800
+canvas.height=600
+
+let score=0
+let lives=3
+let paused=false
+let gameOver=false
+
+let sticky=false
+let ballStuck=false
+
+const keys={}
+
+const paddle={
+width:120,
+height:20,
+x:340,
+y:560,
+speed:8
+}
+
+const ball={
+x:400,
+y:300,
+size:12,
+dx:4,
+dy:-4
+}
+
+let bricks=[]
+let powerups=[]
+
+function createBricks(){
+
+bricks=[]
+
+for(let r=0;r<5;r++){
+for(let c=0;c<9;c++){
+
+bricks.push({
+x:c*80+40,
+y:r*30+60,
+width:70,
+height:20
+})
+
+}
+}
+
+}
+
+createBricks()
+
+function drawPaddle(){
+
+ctx.fillStyle="cyan"
+ctx.fillRect(paddle.x,paddle.y,paddle.width,paddle.height)
+
+}
+
+function drawBall(){
+
+ctx.beginPath()
+ctx.arc(ball.x,ball.y,ball.size,0,Math.PI*2)
+ctx.fillStyle="yellow"
+ctx.fill()
+
+}
+
+function drawBricks(){
+
+ctx.fillStyle="red"
+
+bricks.forEach(b=>{
+ctx.fillRect(b.x,b.y,b.width,b.height)
+})
+
+}
+
+function drawPowerups(){
+
+powerups.forEach(p=>{
+ctx.fillStyle=p.color
+ctx.fillRect(p.x,p.y,20,20)
+})
+
+}
+
+function updatePowerups(){
+
+powerups.forEach((p,i)=>{
+
+p.y+=2
+
+if(
+p.x<paddle.x+paddle.width &&
+p.x+20>paddle.x &&
+p.y<paddle.y+paddle.height &&
+p.y+20>paddle.y
+){
+
+activatePowerup(p.type)
+powerups.splice(i,1)
+
+}
+
+})
+
+}
+
+function activatePowerup(type){
+
+if(type==="wide"){
+
+paddle.width=200
+
+setTimeout(()=>{
+paddle.width=120
+},8000)
+
+}
+
+if(type==="slow"){
+
+ball.dx*=0.5
+ball.dy*=0.5
+
+setTimeout(()=>{
+ball.dx*=2
+ball.dy*=2
+},8000)
+
+}
+
+if(type==="sticky"){
+
+sticky=true
+
+setTimeout(()=>{
+sticky=false
+},8000)
+
+}
+
+}
+
+function drawUI(){
+
+ctx.fillStyle="white"
+ctx.font="14px 'Press Start 2P'"
+
+ctx.fillText("Score: "+score,20,20)
+ctx.fillText("Lives: "+lives,650,20)
+
+if(paused){
+
+ctx.fillText("PAUSED",340,300)
+
+}
+
+}
+
+function spawnPowerup(x,y){
+
+const types=["wide","slow","sticky"]
+const type=types[Math.floor(Math.random()*3)]
+
+let color="green"
+
+if(type==="slow") color="blue"
+if(type==="sticky") color="purple"
+
+powerups.push({
+x:x,
+y:y,
+type:type,
+color:color
+})
+
+}
+
+function checkBrickCollision(){
+
+bricks.forEach((b,i)=>{
+
+if(
+ball.x>b.x &&
+ball.x<b.x+b.width &&
+ball.y>b.y &&
+ball.y<b.y+b.height
+){
+
+ball.dy*=-1
+bricks.splice(i,1)
+score+=100
+
+if(Math.random()<0.3){
+spawnPowerup(b.x,b.y)
+}
+
+}
+
+})
+
+}
+
+function moveBall(){
+
+if(ballStuck){
+ball.x=paddle.x+paddle.width/2
+return
+}
+
+ball.x+=ball.dx
+ball.y+=ball.dy
+
+if(ball.x<0 || ball.x>canvas.width) ball.dx*=-1
+if(ball.y<0) ball.dy*=-1
+
+if(
+ball.y>paddle.y &&
+ball.x>paddle.x &&
+ball.x<paddle.x+paddle.width
+){
+
+if(sticky){
+ballStuck=true
+return
+}
+
+ball.dy*=-1
+
+}
+
+if(ball.y>canvas.height){
+
+lives--
+resetBall()
+
+if(lives<=0){
+
+gameOver=true
+saveHighScore()
+
+}
+
+}
+
+}
+
+function resetBall(){
+
+ball.x=400
+ball.y=300
+ball.dx=4
+ball.dy=-4
+ballStuck=false
+
+}
+
+function saveHighScore(){
+
+let scores=JSON.parse(localStorage.getItem("breakoutScores"))||[]
+
+let initials=prompt("Enter your initials") || "MW"
+
+scores.push({name:initials,score:score})
+
+scores.sort((a,b)=>b.score-a.score)
+
+scores=scores.slice(0,5)
+
+localStorage.setItem("breakoutScores",JSON.stringify(scores))
+
+}
+
+function drawLeaderboard(){
+
+let scores=JSON.parse(localStorage.getItem("breakoutScores"))||[]
+
+ctx.fillStyle="white"
+
+ctx.fillText("TOP 5 SCORES",300,250)
+
+scores.forEach((s,i)=>{
+
+ctx.fillText((i+1)+". "+s.name+" - "+s.score,280,280+i*25)
+
+})
+
+}
+
+function resetGame(){
+
+score=0
+lives=3
+paused=false
+gameOver=false
+
+sticky=false
+ballStuck=false
+
+paddle.width=120
+paddle.x=340
+
+resetBall()
+createBricks()
+
+powerups=[]
+
+}
+
+function gameLoop(){
+
+if(gameOver){
+
+ctx.fillStyle="red"
+ctx.font="28px 'Press Start 2P'"
+ctx.fillText("GAME OVER",280,200)
+
+ctx.fillText("Click to Restart",240,230)
+
+drawLeaderboard()
+
+return
+
+}
+
+if(paused){
+
+drawUI()
+requestAnimationFrame(gameLoop)
+return
+
+}
+
+ctx.clearRect(0,0,canvas.width,canvas.height)
+
+if(keys["ArrowLeft"] && paddle.x>0){
+paddle.x-=paddle.speed
+}
+
+if(keys["ArrowRight"] && paddle.x+paddle.width<canvas.width){
+paddle.x+=paddle.speed
+}
+
+drawPaddle()
+drawBall()
+drawBricks()
+drawPowerups()
+
+moveBall()
+checkBrickCollision()
+updatePowerups()
+
+drawUI()
+
+requestAnimationFrame(gameLoop)
+
+}
+
+window.addEventListener("keydown",e=>{
+
+keys[e.key]=true
+
+if(e.key==="p" || e.key==="P") paused=!paused
+
+if(e.key===" " && ballStuck){
+
+ballStuck=false
+ball.dx=4
+ball.dy=-4
+
+}
+
+})
+
+window.addEventListener("keyup",e=>{
+
+keys[e.key]=false
+
+})
+
+canvas.addEventListener("click",()=>{
+
+if(gameOver){
+resetGame()
+gameLoop()
+}
+
+})
+
+gameLoop()
+
+</script>
+
+</body>
+</html>
+

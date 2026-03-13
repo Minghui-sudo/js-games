@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+<title>Labyrinth Escape - Minghui Wang</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+
+<style>
+
+body{
+margin:0;
+display:flex;
+justify-content:center;
+align-items:center;
+height:100vh;
+background:#111;
+font-family:'VT323';
+color:white;
+}
+
+canvas{
+background:black;
+border:4px solid white;
+}
+
+h1{
+text-align:center;
+color:yellow;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div>
+
+<h1>Labyrinth Escape - Minghui Wang</h1>
+
+<canvas id="gameCanvas"></canvas>
+
+</div>
+
+<script>
+
+const canvas=document.getElementById("gameCanvas")
+const ctx=canvas.getContext("2d")
+
+const GRID=25
+const WIDTH=31
+const HEIGHT=23
+
+canvas.width=WIDTH*GRID
+canvas.height=HEIGHT*GRID
+
+let maze
+let player
+let exit
+
+let coins=[]
+let guards=[]
+let powerups=[]
+
+let time=300
+let timer
+
+let gameState="start"
+
+const colors={
+wall:"#00008B",
+path:"#222",
+player:"#ffff00",
+exit:"#00ff00",
+coin:"#ffd700",
+guard:"#ff0000",
+power:"#00ffff"
+}
+
+function generateMaze(w,h){
+
+let maze=Array(h).fill().map(()=>Array(w).fill(1))
+
+function carve(x,y){
+
+const dirs=[[0,-2],[0,2],[-2,0],[2,0]]
+dirs.sort(()=>Math.random()-0.5)
+
+for(let [dx,dy] of dirs){
+
+let nx=x+dx
+let ny=y+dy
+
+if(nx>0 && ny>0 && nx<w-1 && ny<h-1 && maze[ny][nx]===1){
+
+maze[ny][nx]=0
+maze[y+dy/2][x+dx/2]=0
+
+carve(nx,ny)
+
+}
+
+}
+
+}
+
+maze[1][1]=0
+carve(1,1)
+
+return maze
+
+}
+
+function placeCoins(){
+
+coins=[]
+
+for(let y=0;y<HEIGHT;y++){
+
+for(let x=0;x<WIDTH;x++){
+
+if(maze[y][x]===0 && Math.random()<0.05 && !(x===1 && y===1)){
+
+coins.push({x,y})
+
+}
+
+}
+
+}
+
+}
+
+function placeGuards(){
+
+guards=[]
+
+for(let i=0;i<3;i++){
+
+guards.push({
+
+x:5+i*5,
+y:5,
+dir:1
+
+})
+
+}
+
+}
+
+function placePowerups(){
+
+powerups=[]
+
+for(let i=0;i<3;i++){
+
+let x=Math.floor(Math.random()*WIDTH)
+let y=Math.floor(Math.random()*HEIGHT)
+
+if(maze[y][x]===0){
+
+powerups.push({x,y})
+
+}
+
+}
+
+}
+
+function startGame(){
+
+maze=generateMaze(WIDTH,HEIGHT)
+
+player={x:1,y:1}
+
+exit={x:WIDTH-2,y:HEIGHT-2,active:false}
+
+placeCoins()
+placeGuards()
+placePowerups()
+
+time=300
+
+gameState="play"
+
+clearInterval(timer)
+
+timer=setInterval(()=>{
+
+time--
+
+if(time<=0){
+
+gameState="lose"
+
+clearInterval(timer)
+
+}
+
+},1000)
+
+}
+
+function drawMaze(){
+
+for(let y=0;y<HEIGHT;y++){
+
+for(let x=0;x<WIDTH;x++){
+
+if(maze[y][x]===1) ctx.fillStyle=colors.wall
+else ctx.fillStyle=colors.path
+
+ctx.fillRect(x*GRID,y*GRID,GRID,GRID)
+
+}
+
+}
+
+}
+
+function drawCoins(){
+
+coins.forEach(c=>{
+
+ctx.fillStyle=colors.coin
+ctx.beginPath()
+ctx.arc(c.x*GRID+12,c.y*GRID+12,6,0,Math.PI*2)
+ctx.fill()
+
+})
+
+}
+
+function drawGuards(){
+
+guards.forEach(g=>{
+
+ctx.fillStyle=colors.guard
+ctx.fillRect(g.x*GRID,g.y*GRID,GRID,GRID)
+
+})
+
+}
+
+function updateGuards(){
+
+guards.forEach(g=>{
+
+g.x+=g.dir*0.05
+
+if(maze[Math.floor(g.y)][Math.floor(g.x+g.dir)]===1){
+
+g.dir*=-1
+
+}
+
+if(Math.floor(g.x)===player.x && Math.floor(g.y)===player.y){
+
+player.x=1
+player.y=1
+
+}
+
+})
+
+}
+
+function drawPowerups(){
+
+powerups.forEach(p=>{
+
+ctx.fillStyle=colors.power
+ctx.fillRect(p.x*GRID+6,p.y*GRID+6,12,12)
+
+})
+
+}
+
+function drawPlayer(){
+
+ctx.fillStyle=colors.player
+ctx.fillRect(player.x*GRID,player.y*GRID,GRID,GRID)
+
+}
+
+function drawExit(){
+
+if(coins.length===0) exit.active=true
+
+ctx.fillStyle=exit.active?colors.exit:"#555"
+
+ctx.fillRect(exit.x*GRID,exit.y*GRID,GRID,GRID)
+
+}
+
+function drawUI(){
+
+ctx.fillStyle="white"
+ctx.font="20px VT323"
+
+ctx.fillText("Time: "+time,10,20)
+ctx.fillText("Coins Left: "+coins.length,120,20)
+
+}
+
+function movePlayer(dx,dy){
+
+if(gameState!=="play") return
+
+let nx=player.x+dx
+let ny=player.y+dy
+
+if(maze[ny][nx]===0){
+
+player.x=nx
+player.y=ny
+
+}
+
+coins=coins.filter(c=>!(c.x===player.x && c.y===player.y))
+
+powerups=powerups.filter(p=>{
+
+if(p.x===player.x && p.y===player.y){
+
+time+=30
+return false
+
+}
+
+return true
+
+})
+
+if(exit.active && player.x===exit.x && player.y===exit.y){
+
+gameState="win"
+clearInterval(timer)
+
+}
+
+}
+
+function drawScreen(text){
+
+ctx.fillStyle="white"
+ctx.font="50px VT323"
+ctx.textAlign="center"
+
+ctx.fillText(text,canvas.width/2,canvas.height/2)
+
+}
+
+function gameLoop(){
+
+ctx.clearRect(0,0,canvas.width,canvas.height)
+
+if(gameState==="start"){
+
+drawScreen("Click to Start")
+
+}
+
+else if(gameState==="play"){
+
+drawMaze()
+drawCoins()
+drawPowerups()
+drawGuards()
+drawPlayer()
+drawExit()
+
+drawUI()
+
+updateGuards()
+
+}
+
+else if(gameState==="win"){
+
+drawScreen("You Escaped!")
+
+}
+
+else if(gameState==="lose"){
+
+drawScreen("Time's Up!")
+
+}
+
+requestAnimationFrame(gameLoop)
+
+}
+
+window.addEventListener("keydown",e=>{
+
+if(e.key==="ArrowUp") movePlayer(0,-1)
+if(e.key==="ArrowDown") movePlayer(0,1)
+if(e.key==="ArrowLeft") movePlayer(-1,0)
+if(e.key==="ArrowRight") movePlayer(1,0)
+
+})
+
+canvas.addEventListener("click",()=>{
+
+if(gameState!=="play") startGame()
+
+})
+
+gameLoop()
+
+</script>
+
+</body>
+
+</html>
